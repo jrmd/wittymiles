@@ -56,6 +56,7 @@ export const spruceProfiles = pgTable('spruce_profiles', {
   tone: text('tone').notNull().default('roast'),
   unitSystem: text('unit_system').notNull().default('imperial'),
   titleMode: text('title_mode').notNull().default('prefix'),
+  descriptionMode: text('description_mode').notNull().default('append'),
   protectCustomTitles: boolean('protect_custom_titles').notNull().default(true),
   modules: jsonb('modules').$type<string[]>().notNull().default([]),
   moduleConfigs: jsonb('module_configs').$type<Array<{ id: string; enabled: boolean; options?: Record<string, unknown> }> | null>(),

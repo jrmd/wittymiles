@@ -250,7 +250,7 @@ export function spruceActivity(input: SpruceActivityInput): SpruceResult {
     .map((section) => section.text);
 
   const { userProse } = splitManagedDescription(existingDescription);
-  const managedBody = bodyLines.join("\n\n");
+  const managedBody = bodyLines.join("\n");
   const customFooter = applyCustomSignoff ? profile.customFooter : undefined;
   const watermarked = applyWatermark(
     managedBody,
@@ -261,7 +261,10 @@ export function spruceActivity(input: SpruceActivityInput): SpruceResult {
   const cleanManaged = watermarked.text.startsWith(FREE_SEPARATOR)
     ? watermarked.text.slice(FREE_SEPARATOR.length)
     : watermarked.text;
-  const description = composeManagedDescription(userProse, cleanManaged);
+  const description =
+    profile.descriptionMode === "replace"
+      ? cleanManaged.trim()
+      : composeManagedDescription(userProse, cleanManaged);
 
   return {
     title,

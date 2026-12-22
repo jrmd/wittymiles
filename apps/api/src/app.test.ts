@@ -1443,6 +1443,7 @@ describe("WittyMiles API", () => {
       tone: "dry_wit",
       unitSystem: "metric",
       titleMode: "prefix",
+      descriptionMode: "append",
       protectCustomTitles: false,
       modules: ["speed_roast", "weather_excuse"],
       moduleConfigs: [

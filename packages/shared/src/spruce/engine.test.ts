@@ -139,6 +139,30 @@ describe("catalog & schemas", () => {
     expect(result.modulesApplied).toEqual(["speed_roast", "daily_miles"]);
     expect(result.sections).toHaveLength(2);
   });
+
+  it("overwrites existing description without divider when descriptionMode is replace", () => {
+    const activity: ActivityInput = {
+      ...getPreset("century-grind"),
+      existingDescription: "Original ride notes that should be replaced.",
+    };
+    const result = spruceActivity({
+      activity,
+      profile: {
+        ...DEFAULT_PRO_PROFILE,
+        descriptionMode: "replace",
+        showWatermark: false,
+        modules: [
+          { id: "daily_miles", enabled: true },
+          { id: "calorie_translator", enabled: true },
+        ],
+      },
+      plan: "pro",
+    });
+
+    expect(result.description).not.toContain("Original ride notes");
+    expect(result.description).not.toContain("───");
+    expect(result.description.split("\n")).toHaveLength(2);
+  });
 });
 
 describe("applyWatermark", () => {
@@ -472,7 +496,7 @@ describe("free goal & YTD modules", () => {
     const distanceSection = distanceRes.sections.find(
       (s) => s.moduleId === "daily_active_goal",
     );
-    expect(distanceSection?.text).toBe("Daily goal: 4.8 / 5.0 mi (96%)");
+    expect(distanceSection?.text).toBe("🎯 Daily goal: 4.8 / 5.0 mi (96%)");
 
     // Minutes mode: 24 earlier + 33 moving = 57 min vs 45 min target (>= 100%)
     const minutesRes = spruceActivity({
@@ -490,7 +514,7 @@ describe("free goal & YTD modules", () => {
     const minutesSection = minutesRes.sections.find(
       (s) => s.moduleId === "daily_active_goal",
     );
-    expect(minutesSection?.text).toBe("Daily goal: 57 / 45 min (127% ✓)");
+    expect(minutesSection?.text).toBe("🎯 Daily goal: 57 / 45 min (127% ✓)");
   });
 
   it("runs yearly_goal with Unicode progress bar and signed day pace delta", () => {
@@ -503,7 +527,7 @@ describe("free goal & YTD modules", () => {
     const aheadText =
       aheadRes.sections.find((s) => s.moduleId === "yearly_goal")?.text ?? "";
     expect(aheadText).toBe(
-      "2026 goal: ▓▓▓▓▓░░░░░ 54% (642 / 1,200 mi · +93d pace) · +57 mi vs last year",
+      "🏁 2026 goal: ▓▓▓▓▓░░░░░ 54% (642 / 1,200 mi · +93d pace) · +57 mi vs last year",
     );
 
     // Behind pace check with a huge yearly goal
@@ -533,7 +557,7 @@ describe("free goal & YTD modules", () => {
     const imperialText =
       imperial.sections.find((s) => s.moduleId === "ytd_counter")?.text ?? "";
     expect(imperialText).toBe(
-      "YTD: 642 mi · #84 of 2026 · 28,451 ft · 72h · MTD 72 mi · +57 mi vs last year",
+      "📅 YTD: 642 mi · #84 of 2026 · 28,451 ft · 72h · MTD 72 mi · +57 mi vs last year",
     );
 
     const metric = spruceActivity({
@@ -561,7 +585,7 @@ describe("free goal & YTD modules", () => {
     });
     const minimalText =
       minimal.sections.find((s) => s.moduleId === "ytd_counter")?.text ?? "";
-    expect(minimalText).toBe("YTD: 642 mi");
+    expect(minimalText).toBe("📅 YTD: 642 mi");
   });
 
   it("renders crisp 1-line copy across all remaining spruce modules", () => {
@@ -573,22 +597,22 @@ describe("free goal & YTD modules", () => {
     });
     const get = (id: string) => proRes.sections.find((s) => s.moduleId === id)?.text ?? "";
 
-    expect(get("daily_miles")).toBe("Today: 6.5 mi");
+    expect(get("daily_miles")).toBe("📍 Today: 6.5 mi");
     expect(get("streak_and_ytd")).toBe(
-      "14-day streak · 430 / 1,000 mi (43%) · +40 mi vs last year",
+      "⚡ 14-day streak · 430 / 1,000 mi (43%) · +40 mi vs last year",
     );
     expect(get("effort_verdict")).toBe(
-      "168 bpm avg · 96% moving · Full send · 44m run / 4m walk / 2m paused · 2 stops",
+      "🫀 168 bpm avg · 96% moving · Full send · 44m run / 4m walk / 2m paused · 2 stops",
     );
-    expect(get("gear_nudge")).toBe("Pegasus 41: 342 mi");
-    expect(get("bible_verse")).toMatch(/^".+" \(.+\)$/);
-    expect(get("daily_wisdom_packs")).toMatch(/^".+" \(.+\)$/);
-    expect(get("calorie_translator")).toBe("~740 kcal (2.8 glazed donuts)");
+    expect(get("gear_nudge")).toBe("👟 Pegasus 41: 342 mi");
+    expect(get("bible_verse")).toMatch(/^📖 ".+" \(.+\)$/);
+    expect(get("daily_wisdom_packs")).toMatch(/^💡 ".+" \(.+\)$/);
+    expect(get("calorie_translator")).toBe("🔥 ~740 kcal (2.8 glazed donuts)");
     expect(get("elevation_reality_check")).toBe(
-      "938 ft climbed (~0.8x Empire State) · 22m climb / 18m descent · Peaks: Mount Tam, Ridge Peak",
+      "⛰️ 938 ft climbed (~0.8x Empire State) · 22m climb / 18m descent · Peaks: Mount Tam, Ridge Peak",
     );
     expect(get("weather_excuse")).toBe(
-      "70 F · sunny · 9 mph wind (gusts 16 mph) · 42% headwind · AQI 68 · UV 7",
+      "☀️ 🌡️ 70 F · sunny · 💨 9 mph wind (gusts 16 mph) · 42% headwind · AQI 68 · UV 7",
     );
 
     const slow = getPreset("slow-coffee-spin");
@@ -598,7 +622,7 @@ describe("free goal & YTD modules", () => {
       plan: "pro",
     });
     expect(slowRes.sections.find((s) => s.moduleId === "daily_miles")?.text).toBe(
-      "Today: 4.8 mi (+3.3 mi)",
+      "📍 Today: 4.8 mi (+3.3 mi)",
     );
 
     const rainy = getPreset("rainy-commute");
@@ -822,7 +846,7 @@ describe("weather & headwind helper", () => {
       plan: "pro",
     });
     expect(res.sections.find((s) => s.moduleId === "weather_excuse")?.text).toBe(
-      "70 F · sunny · 9 mph wind",
+      "☀️ 🌡️ 70 F · sunny · 💨 9 mph wind",
     );
   });
 
@@ -858,7 +882,7 @@ describe("weather & headwind helper", () => {
       plan: "pro",
     });
     expect(nightRes.sections.find((s) => s.moduleId === "weather_excuse")?.text).toBe(
-      "54 F · clear · 6 mph wind · after dark",
+      "☀️ 🌡️ 54 F · clear · 💨 6 mph wind · after dark",
     );
   });
 
@@ -921,7 +945,7 @@ describe("weather & headwind helper", () => {
       plan: "pro",
     });
     expect(emptyCondRes.sections.find((s) => s.moduleId === "weather_excuse")?.text).toBe(
-      "50 F · 6 mph wind",
+      "🌤️ 🌡️ 50 F · 💨 6 mph wind",
     );
 
     const pastSunsetRes = spruceActivity({
@@ -1074,10 +1098,10 @@ describe("terrain splits & pacing breakdown helpers", () => {
       plan: "pro",
     });
     expect(res.sections.find((s) => s.moduleId === "effort_verdict")?.text).toBe(
-      "168 bpm avg · 96% moving · Full send",
+      "🫀 168 bpm avg · 96% moving · Full send",
     );
     expect(res.sections.find((s) => s.moduleId === "elevation_reality_check")?.text).toBe(
-      "938 ft climbed (~0.8x Empire State)",
+      "⛰️ 938 ft climbed (~0.8x Empire State)",
     );
   });
 

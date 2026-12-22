@@ -18,6 +18,9 @@ export type UnitSystem = z.infer<typeof UnitSystemSchema>;
 export const TitleModeSchema = z.enum(["keep", "replace", "prefix"]);
 export type TitleMode = z.infer<typeof TitleModeSchema>;
 
+export const DescriptionModeSchema = z.enum(["append", "replace"]);
+export type DescriptionMode = z.infer<typeof DescriptionModeSchema>;
+
 export const SpeedComparisonModeSchema = z.enum(["roast", "animal"]);
 export type SpeedComparisonMode = z.infer<typeof SpeedComparisonModeSchema>;
 
@@ -169,6 +172,7 @@ export const SpruceProfileSchema = z.object({
   tone: SpruceToneSchema,
   unitSystem: UnitSystemSchema,
   titleMode: TitleModeSchema,
+  descriptionMode: DescriptionModeSchema.optional(),
   modules: z
     .array(SpruceModuleConfigSchema)
     .max(MAX_SPRUCE_MODULES)

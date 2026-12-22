@@ -471,6 +471,7 @@ export const DEFAULT_FREE_PROFILE: SpruceProfile = {
   tone: "roast",
   unitSystem: "imperial",
   titleMode: "keep",
+  descriptionMode: "append",
   modules: SPRUCE_CATALOG.map((def) => ({
     id: def.id,
     enabled: def.tier === "free" ? def.defaultEnabled : false,
@@ -486,6 +487,7 @@ export const DEFAULT_PRO_PROFILE: SpruceProfile = {
   tone: "roast",
   unitSystem: "imperial",
   titleMode: "prefix",
+  descriptionMode: "append",
   modules: SPRUCE_CATALOG.map((def) => ({
     id: def.id,
     enabled: def.defaultEnabled,

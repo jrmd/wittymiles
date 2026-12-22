@@ -151,6 +151,7 @@ export function dbRowToSpruceProfile(
     tone: row.tone,
     unitSystem: row.unitSystem,
     titleMode: row.titleMode,
+    descriptionMode: row.descriptionMode === "replace" ? "replace" : "append",
     protectCustomTitles: row.protectCustomTitles ?? true,
     modules,
     customFooter: row.customFooter ?? undefined,
@@ -291,6 +292,7 @@ profileRoutes.put("/profile/:userId", async (c) => {
 
   const profile: SpruceProfile = {
     ...parsed.data,
+    descriptionMode: parsed.data.descriptionMode ?? "append",
     showWatermark: parsed.data.showWatermark ?? true,
     protectCustomTitles: parsed.data.protectCustomTitles ?? true,
     goals: parsed.data.goals ?? DEFAULT_GOALS,
@@ -329,6 +331,7 @@ profileRoutes.put("/profile/:userId", async (c) => {
       tone: profile.tone,
       unitSystem: profile.unitSystem,
       titleMode: profile.titleMode,
+      descriptionMode: profile.descriptionMode ?? "append",
       protectCustomTitles: profile.protectCustomTitles ?? true,
       modules: enabledModules,
       moduleConfigs,
@@ -345,6 +348,7 @@ profileRoutes.put("/profile/:userId", async (c) => {
         tone: profile.tone,
         unitSystem: profile.unitSystem,
         titleMode: profile.titleMode,
+        descriptionMode: profile.descriptionMode ?? "append",
         protectCustomTitles: profile.protectCustomTitles ?? true,
         modules: enabledModules,
         moduleConfigs,

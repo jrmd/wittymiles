@@ -621,13 +621,13 @@ export function buildSprucedTitle(
 export function runSpeedRoast(ctx: ModuleContext): string {
   const rawMode = ctx.options?.["mode"];
   const mode: SpeedComparisonMode = rawMode === "animal" ? "animal" : "roast";
-  return getSpeedRoastLine(
+  return `🏎️ ${getSpeedRoastLine(
     ctx.activity.maxSpeedMps,
     ctx.tone,
     ctx.unitSystem,
     ctx.activity.roastVariantSeed,
     mode,
-  );
+  )}`;
 }
 
 export function runDailyMiles(ctx: ModuleContext): string {
@@ -637,14 +637,14 @@ export function runDailyMiles(ctx: ModuleContext): string {
   const formattedCurrent = formatDistance(ctx.activity.distanceMeters, ctx.unitSystem);
 
   if (earlier > 0) {
-    return `Today: ${formattedTotal} (+${formattedCurrent})`;
+    return `📍 Today: ${formattedTotal} (+${formattedCurrent})`;
   }
-  return `Today: ${formattedTotal}`;
+  return `📍 Today: ${formattedTotal}`;
 }
 
 export function runBibleVerse(ctx: ModuleContext): string {
   const verse = getDailyBibleVerse(ctx.activity.startDateIso);
-  return `"${verse.text}" (${verse.reference})`;
+  return `📖 "${verse.text}" (${verse.reference})`;
 }
 
 export function runCalorieTranslator(ctx: ModuleContext): string {
@@ -655,11 +655,11 @@ export function runCalorieTranslator(ctx: ModuleContext): string {
   const kcalText = kcal.toLocaleString("en-US");
 
   const byTone: Record<SpruceTone, string> = {
-    roast: `~${kcalText} kcal (${glazedDonuts} glazed donuts)`,
-    hype: `~${kcalText} kcal (${tacos} tacos)`,
-    dry_wit: `~${kcalText} kcal (${pizzaSlices} pizza slices)`,
-    wholesome: `~${kcalText} kcal (${tacos} tacos earned)`,
-    chaotic: `~${kcalText} kcal (${glazedDonuts} donuts / ${pizzaSlices} slices)`,
+    roast: `🔥 ~${kcalText} kcal (${glazedDonuts} glazed donuts)`,
+    hype: `🔥 ~${kcalText} kcal (${tacos} tacos)`,
+    dry_wit: `🔥 ~${kcalText} kcal (${pizzaSlices} pizza slices)`,
+    wholesome: `🔥 ~${kcalText} kcal (${tacos} tacos earned)`,
+    chaotic: `🔥 ~${kcalText} kcal (${glazedDonuts} donuts / ${pizzaSlices} slices)`,
   };
   return byTone[ctx.tone];
 }
@@ -672,11 +672,11 @@ export function runElevationRealityCheck(ctx: ModuleContext): string {
   let base: string;
   if (gainMeters < 20) {
     const flatByTone: Record<SpruceTone, string> = {
-      roast: `${formattedGain} gained (pancake flat)`,
-      hype: `${formattedGain} gained (flat-track fast)`,
-      dry_wit: `${formattedGain} gained (gravity off duty)`,
-      wholesome: `${formattedGain} gained (smooth flat miles)`,
-      chaotic: `${formattedGain} gained (dropped-tortilla flat)`,
+      roast: `⛰️ ${formattedGain} gained (pancake flat)`,
+      hype: `⛰️ ${formattedGain} gained (flat-track fast)`,
+      dry_wit: `⛰️ ${formattedGain} gained (gravity off duty)`,
+      wholesome: `⛰️ ${formattedGain} gained (smooth flat miles)`,
+      chaotic: `⛰️ ${formattedGain} gained (dropped-tortilla flat)`,
     };
     base = flatByTone[ctx.tone];
   } else {
@@ -685,7 +685,7 @@ export function runElevationRealityCheck(ctx: ModuleContext): string {
       empireRatio >= 0.4
         ? `~${empireRatio.toFixed(1)}x Empire State`
         : `~${flightsOfStairs.toLocaleString("en-US")} flights of stairs`;
-    base = `${formattedGain} climbed (${landmark})`;
+    base = `⛰️ ${formattedGain} climbed (${landmark})`;
   }
 
   const splits = ctx.activity.terrainSplits;
@@ -830,10 +830,10 @@ export function runStreakAndYtd(ctx: ModuleContext): string {
   }
 
   if (parts.length === 0) {
-    return "Another brick in the base";
+    return "⚡ Another brick in the base";
   }
 
-  return parts.join(" · ");
+  return `⚡ ${parts.join(" · ")}`;
 }
 
 function formatDaylightNote(
@@ -872,13 +872,26 @@ function formatDaylightNote(
 export function runWeatherExcuse(ctx: ModuleContext): string {
   const weather = ctx.activity.weather;
   if (!weather) {
-    return "No forecast — full credit earned";
+    return "🌤️ No forecast — full credit earned";
   }
 
   const temp = formatTemp(weather.tempC, ctx.unitSystem);
   const wind = formatWind(weather.windKph, ctx.unitSystem);
   const cond = weather.condition.trim();
-  const parts = [temp];
+  const condLower = cond.toLowerCase();
+  const skyIcon =
+    condLower.includes("storm") || condLower.includes("thunder")
+      ? "⛈️"
+      : condLower.includes("rain") || condLower.includes("drizzle")
+        ? "🌧️"
+        : condLower.includes("snow")
+          ? "❄️"
+          : condLower.includes("cloud") || condLower.includes("overcast") || condLower.includes("fog")
+            ? "☁️"
+            : condLower.includes("sun") || condLower.includes("clear")
+              ? "☀️"
+              : "🌤️";
+  const parts = [`🌡️ ${temp}`];
 
   if (typeof weather.feelsLikeC === "number" && Math.abs(weather.feelsLikeC - weather.tempC) >= 3) {
     parts.push(`feels like ${formatTemp(weather.feelsLikeC, ctx.unitSystem)}`);
@@ -889,9 +902,9 @@ export function runWeatherExcuse(ctx: ModuleContext): string {
   }
 
   if (typeof weather.windGustKph === "number" && weather.windGustKph - weather.windKph >= 8) {
-    parts.push(`${wind} wind (gusts ${formatWind(weather.windGustKph, ctx.unitSystem)})`);
+    parts.push(`💨 ${wind} wind (gusts ${formatWind(weather.windGustKph, ctx.unitSystem)})`);
   } else {
-    parts.push(`${wind} wind`);
+    parts.push(`💨 ${wind} wind`);
   }
 
   if (typeof weather.headwindPercent === "number" && Math.round(weather.headwindPercent) > 0) {
@@ -916,9 +929,9 @@ export function runWeatherExcuse(ctx: ModuleContext): string {
   }
 
   const isWindy = weather.windKph >= 20;
-  const isWet = cond.toLowerCase().includes("rain") || cond.toLowerCase().includes("snow");
+  const isWet = condLower.includes("rain") || condLower.includes("snow");
 
-  const base = parts.join(" · ");
+  const base = `${skyIcon} ${parts.join(" · ")}`;
   return isWet || isWindy ? `${base} (bonus grit)` : base;
 }
 
@@ -950,7 +963,7 @@ export function runEffortVerdict(ctx: ModuleContext): string {
   }
 
   if (!pacingBreakdown) {
-    return base;
+    return `🫀 ${base}`;
   }
 
   const extras: string[] = [];
@@ -972,13 +985,15 @@ export function runEffortVerdict(ctx: ModuleContext): string {
     extras.push(`${pacingBreakdown.stopCount} ${stopWord}`);
   }
 
-  return extras.length > 0 ? `${base} · ${extras.join(" · ")}` : base;
+  return extras.length > 0 ? `🫀 ${base} · ${extras.join(" · ")}` : `🫀 ${base}`;
 }
 
 export function runGearNudge(ctx: ModuleContext): string {
   const { gearName, gearDistanceMeters, sportType } = ctx.activity;
+  const isFoot = isFootSportType(sportType);
+  const icon = isFoot ? "👟" : "🚲";
   if (!gearName) {
-    return "No gear linked";
+    return `${icon} No gear linked`;
   }
 
   if (typeof gearDistanceMeters === "number" && gearDistanceMeters >= 0) {
@@ -997,10 +1012,10 @@ export function runGearNudge(ctx: ModuleContext): string {
       : miles >= 2500
         ? " (check chain)"
         : "";
-    return `${gearName}: ${loggedVal} ${unit}${nudge}`;
+    return `${icon} ${gearName}: ${loggedVal} ${unit}${nudge}`;
   }
 
-  return gearName;
+  return `${icon} ${gearName}`;
 }
 
 export function runDailyWisdomPacks(ctx: ModuleContext): string {
@@ -1010,7 +1025,9 @@ export function runDailyWisdomPacks(ctx: ModuleContext): string {
       ? rawPack
       : undefined;
   const entry = getDailyWisdom(ctx.activity.startDateIso, pack);
-  return entry.attribution ? `"${entry.text}" (${entry.attribution})` : entry.text;
+  return entry.attribution
+    ? `💡 "${entry.text}" (${entry.attribution})`
+    : `💡 ${entry.text}`;
 }
 
 export function buildProgressBar(ratio: number, width = 10): string {
@@ -1056,7 +1073,7 @@ export function runDailyActiveGoal(ctx: ModuleContext): string {
     const targetMin = goals.dailyMinutesTarget;
     const pct = Math.round((totalMin / targetMin) * 100);
     const check = pct >= 100 ? " ✓" : "";
-    return `Daily goal: ${Math.round(totalMin)} / ${Math.round(targetMin)} min (${pct}%${check})`;
+    return `🎯 Daily goal: ${Math.round(totalMin)} / ${Math.round(targetMin)} min (${pct}%${check})`;
   }
 
   const earlierMeters = ctx.activity.dailyDistanceBeforeMeters ?? 0;
@@ -1067,7 +1084,7 @@ export function runDailyActiveGoal(ctx: ModuleContext): string {
   const unit = ctx.unitSystem === "metric" ? "km" : "mi";
   const currentText = formatDistanceNumber(totalMeters, ctx.unitSystem);
   const targetText = formatDistanceNumber(targetMeters, ctx.unitSystem);
-  return `Daily goal: ${currentText} / ${targetText} ${unit} (${pct}%${check})`;
+  return `🎯 Daily goal: ${currentText} / ${targetText} ${unit} (${pct}%${check})`;
 }
 
 export function runYearlyGoal(ctx: ModuleContext): string {
@@ -1097,7 +1114,7 @@ export function runYearlyGoal(ctx: ModuleContext): string {
         ? `+${deltaDays}d pace`
         : `${deltaDays}d pace`;
 
-  const parts = [`${year} goal: ${bar} ${pct}% (${ytdText} / ${targetText} ${unit} · ${paceText})`];
+  const parts = [`🏁 ${year} goal: ${bar} ${pct}% (${ytdText} / ${targetText} ${unit} · ${paceText})`];
 
   const {
     mtdDistanceMeters,
@@ -1165,7 +1182,7 @@ export function runYtdCounter(ctx: ModuleContext): string {
   const goals = ctx.goals;
   const { year } = getDayOfYear(startDateIso);
 
-  const parts = [`YTD: ${ytdText} ${unit}`];
+  const parts = [`📅 YTD: ${ytdText} ${unit}`];
   if (typeof ytdActivityCount === "number" && ytdActivityCount >= 0) {
     parts.push(`#${ytdActivityCount.toLocaleString("en-US")} of ${year}`);
   }
