@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "wittymiles-web",
+  "compatibility_date": "2026-12-20",
+  "assets": {
+    "not_found_handling": "single-page-application"
+  },
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "routes": [
+    { "pattern": "wittymiles.com", "custom_domain": true },
+    { "pattern": "www.wittymiles.com", "custom_domain": true }
+  ]
+}

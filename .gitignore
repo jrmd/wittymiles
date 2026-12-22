@@ -1,0 +1,14 @@
+node_modules
+dist
+build
+.wrangler
+.dev.vars*
+.env
+.env.local
+.env.*.local
+.neon
+.spannercg/
+spannercg.json
+*.log
+.DS_Store
+coverage

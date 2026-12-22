@@ -1,0 +1,20 @@
+{
+  "name": "wittymiles",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.21.0",
+  "scripts": {
+    "dev:api": "neon dev",
+    "dev:web": "pnpm --filter @wittymiles/web dev",
+    "build": "pnpm --filter @wittymiles/shared build && pnpm --filter @wittymiles/api typecheck && pnpm --filter @wittymiles/web build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "db:migrate": "pnpm --filter @wittymiles/api db:migrate",
+    "deploy:api": "neon deploy --env .env.local --no-env-pull",
+    "deploy:web": "pnpm --filter @wittymiles/web run deploy"
+  },
+  "devDependencies": {
+    "@neon/config": "latest",
+    "@neon/env": "latest"
+  }
+}
