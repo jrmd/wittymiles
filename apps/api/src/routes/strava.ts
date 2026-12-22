@@ -2169,7 +2169,7 @@ stravaRoutes.post("/activities/sync", async (c) => {
     return c.json({ ok: false, error: "STRAVA_TOKEN_REFRESH_FAILED", message }, 502);
   }
 
-  const { plan, profile } = await resolveUserPlanAndProfile(session.userId);
+  const { profile } = await resolveUserPlanAndProfile(session.userId);
 
   let recent: StravaDetailedActivity[];
   try {
@@ -2182,145 +2182,68 @@ stravaRoutes.post("/activities/sync", async (c) => {
   const recentIds = recent
     .map((item) => item?.id)
     .filter((id): id is number => Number.isSafeInteger(id) && id > 0);
-  const startOfPriorYear = getStartOfPriorYear();
-  const rollupWindowCondition = buildRollupWindowCondition(startOfPriorYear);
 
-  const existingRows = await db
-    .select({
-      stravaActivityId: schema.activitySpruces.stravaActivityId,
-      distanceMeters: schema.activitySpruces.distanceMeters,
-      movingTimeSeconds: schema.activitySpruces.movingTimeSeconds,
-      elevationGainMeters: schema.activitySpruces.elevationGainMeters,
-      activityStartedAt: schema.activitySpruces.activityStartedAt,
-      createdAt: schema.activitySpruces.createdAt,
-    })
-    .from(schema.activitySpruces)
-    .where(
-      and(
-        eq(schema.activitySpruces.userId, session.userId),
-        recentIds.length > 0
-          ? or(
-              rollupWindowCondition,
+  const existingRows =
+    recentIds.length > 0
+      ? await db
+          .select({
+            stravaActivityId: schema.activitySpruces.stravaActivityId,
+          })
+          .from(schema.activitySpruces)
+          .where(
+            and(
+              eq(schema.activitySpruces.userId, session.userId),
               inArray(schema.activitySpruces.stravaActivityId, recentIds),
-            )
-          : rollupWindowCondition,
-      ),
-    );
+            ),
+          )
+      : [];
 
   const existingIds = new Set(existingRows.map((row) => row.stravaActivityId));
   const missing = filterUnfetchedRecentActivities(recent, existingIds);
   const alreadyIngestedCount = recent.length - missing.length;
 
-  const localRows: LocalActivityRollupRow[] = [...existingRows];
-  const athleteStats =
-    missing.length > 0 && profile.enabled
-      ? await fetchStravaAthleteStats(accessToken, connection.athleteId).catch(() => undefined)
-      : undefined;
-
   const insertedActivities: (typeof schema.activitySpruces.$inferSelect)[] = [];
   let skippedCount = 0;
   let failedCount = 0;
-  let rateLimited = false;
-  let authExpired = false;
-  let abortedReason: "rate_limited" | "auth_expired" | null = null;
 
   for (const summary of missing) {
     try {
-      const stravaActivity = await fetchStravaActivity(accessToken, summary.id);
       if (
-        stravaActivity.athlete?.id !== undefined &&
-        stravaActivity.athlete.id !== connection.athleteId
+        summary.athlete?.id !== undefined &&
+        summary.athlete.id !== connection.athleteId
       ) {
         skippedCount += 1;
         continue;
       }
 
-      const activityInput = mapStravaActivityToInput(stravaActivity);
-
-      let resultTitle = activityInput.name;
-      let resultDescription = activityInput.existingDescription ?? "";
-      let modulesApplied: string[] = [];
-      let watermarkApplied = false;
-      let writtenDescriptionHash: string | null = null;
-      let status: "applied" | "dry_run" | "skipped" = "skipped";
-      let stravaUpdatedAt: Date | null = null;
-
-      if (profile.enabled) {
-        const { result, writtenDescriptionHash: nextHash } =
-          await enrichAndSpruceActivity({
-            accessToken,
-            athleteId: connection.athleteId,
-            stravaActivity,
-            activityInput,
-            profile,
-            plan,
-            localRows,
-            cachedAthleteStats: athleteStats,
-          });
-
-        const nothingChanged =
-          result.modulesApplied.length === 0 &&
-          !result.watermarkApplied &&
-          result.title === activityInput.name;
-
-        if (!nothingChanged) {
-          resultTitle = result.title;
-          resultDescription = result.description;
-          modulesApplied = result.modulesApplied;
-          watermarkApplied = result.watermarkApplied;
-          writtenDescriptionHash = nextHash;
-
-          if (shouldWrite) {
-            await updateStravaActivity(accessToken, stravaActivity.id, {
-              name: result.title,
-              description: result.description,
-            });
-            status = "applied";
-            stravaUpdatedAt = new Date();
-          } else {
-            status = "dry_run";
-          }
-        }
-      }
-
+      const activityInput = mapStravaActivityToInput(summary);
       const startedAt = parseActivityStartedAt(activityInput.startDateIso);
       const [inserted] = await db
         .insert(schema.activitySpruces)
         .values({
           userId: session.userId,
-          stravaActivityId: stravaActivity.id,
+          stravaActivityId: summary.id,
           originalTitle: activityInput.name,
-          sprucedTitle: resultTitle,
+          sprucedTitle: activityInput.name,
           originalDescription: activityInput.existingDescription ?? "",
-          sprucedDescription: resultDescription,
+          sprucedDescription: activityInput.existingDescription ?? "",
           sportType: activityInput.sportType,
           distanceMeters: Math.round(activityInput.distanceMeters),
           movingTimeSeconds: Math.round(activityInput.movingTimeSeconds),
           elevationGainMeters: Math.round(activityInput.totalElevationGainMeters),
           activityStartedAt: startedAt,
-          lastWrittenDescriptionHash: writtenDescriptionHash,
+          lastWrittenDescriptionHash: null,
           maxSpeedMps: String(activityInput.maxSpeedMps),
-          modulesApplied,
-          watermarkApplied,
-          status,
-          stravaUpdatedAt,
+          modulesApplied: [],
+          watermarkApplied: false,
+          status: "imported",
+          stravaUpdatedAt: null,
         })
         .onConflictDoNothing()
         .returning();
 
       if (inserted) {
         insertedActivities.push(inserted);
-        localRows.push({
-          stravaActivityId: inserted.stravaActivityId,
-          distanceMeters: inserted.distanceMeters,
-          movingTimeSeconds: inserted.movingTimeSeconds,
-          elevationGainMeters: inserted.elevationGainMeters,
-          activityStartedAt: inserted.activityStartedAt,
-          createdAt: inserted.createdAt,
-        });
-        if (status === "skipped") {
-          skippedCount += 1;
-        }
       }
     } catch (err) {
       failedCount += 1;
@@ -2333,16 +2256,6 @@ stravaRoutes.post("/activities/sync", async (c) => {
           message: err instanceof Error ? err.message : String(err),
         }),
       );
-      if (err instanceof StravaApiError && (err.status === 401 || err.status === 429)) {
-        if (err.status === 429) {
-          rateLimited = true;
-          abortedReason = "rate_limited";
-        } else {
-          authExpired = true;
-          abortedReason = "auth_expired";
-        }
-        break;
-      }
     }
   }
 
@@ -2350,12 +2263,9 @@ stravaRoutes.post("/activities/sync", async (c) => {
     ok: true,
     fetchedCount: recent.length,
     alreadyIngestedCount,
-    ingestedCount: insertedActivities.filter((row) => row.status !== "skipped").length,
+    ingestedCount: insertedActivities.length,
     skippedCount,
     failedCount,
-    rateLimited,
-    authExpired,
-    ...(abortedReason ? { abortedReason } : {}),
     writeEnabled: shouldWrite,
     profileEnabled: profile.enabled,
     activities: insertedActivities.reverse(),
@@ -2471,8 +2381,10 @@ stravaRoutes.post("/activities/:activityId/rerun", async (c) => {
   }
 
   const incomingDescription = stravaActivity.description ?? "";
+  const wasPreviouslySpruced =
+    existingSpruce !== undefined && existingSpruce.status !== "imported";
   if (
-    existingSpruce &&
+    wasPreviouslySpruced &&
     (incomingDescription === existingSpruce.sprucedDescription ||
       (existingSpruce.lastWrittenDescriptionHash !== null &&
         hashDescription(incomingDescription) ===
@@ -2569,6 +2481,11 @@ stravaRoutes.post("/activities/:activityId/rerun", async (c) => {
     }
   }
 
+  const resolvedOriginalDescription =
+    wasPreviouslySpruced && existingSpruce
+      ? existingSpruce.originalDescription
+      : (activityInput.existingDescription ?? "");
+
   const startedAt = parseActivityStartedAt(activityInput.startDateIso);
   const [saved] = await db
     .insert(schema.activitySpruces)
@@ -2577,7 +2494,7 @@ stravaRoutes.post("/activities/:activityId/rerun", async (c) => {
       stravaActivityId,
       originalTitle: activityInput.name,
       sprucedTitle: result.title,
-      originalDescription: existingSpruce?.originalDescription ?? activityInput.existingDescription ?? "",
+      originalDescription: resolvedOriginalDescription,
       sprucedDescription: result.description,
       sportType: activityInput.sportType,
       distanceMeters: Math.round(activityInput.distanceMeters),
@@ -2596,6 +2513,7 @@ stravaRoutes.post("/activities/:activityId/rerun", async (c) => {
       set: {
         originalTitle: activityInput.name,
         sprucedTitle: result.title,
+        originalDescription: resolvedOriginalDescription,
         sprucedDescription: result.description,
         sportType: activityInput.sportType,
         distanceMeters: Math.round(activityInput.distanceMeters),

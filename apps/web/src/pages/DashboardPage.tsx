@@ -1029,16 +1029,6 @@ export function DashboardPage({
         });
         return;
       }
-      if (!res.profileEnabled) {
-        setFeedNotice({
-          tone: "info",
-          message:
-            res.fetchedCount > 0
-              ? `Checked ${res.fetchedCount} recent activities — your pipeline is paused, so nothing was spruced.`
-              : "Your pipeline is paused, so nothing was spruced.",
-        });
-        return;
-      }
       if (
         res.ingestedCount === 0 &&
         res.failedCount === 0 &&
@@ -1048,7 +1038,7 @@ export function DashboardPage({
           tone: "info",
           message:
             res.alreadyIngestedCount > 0
-              ? `All ${res.alreadyIngestedCount} recent Strava ${res.alreadyIngestedCount === 1 ? "activity is" : "activities are"} already ingested.`
+              ? `All ${res.alreadyIngestedCount} recent Strava ${res.alreadyIngestedCount === 1 ? "activity is" : "activities are"} already in your log.`
               : "No new recent Strava activities found.",
         });
         return;
@@ -1056,13 +1046,13 @@ export function DashboardPage({
       const parts: string[] = [];
       if (res.ingestedCount > 0) {
         parts.push(
-          `Pulled in ${res.ingestedCount} new ${res.ingestedCount === 1 ? "activity" : "activities"}`,
+          `Pulled in ${res.ingestedCount} recent ${res.ingestedCount === 1 ? "activity" : "activities"} (not spruced yet)`,
         );
       } else {
         parts.push("No new activities pulled in");
       }
       if (res.alreadyIngestedCount > 0) {
-        parts.push(`${res.alreadyIngestedCount} already synced`);
+        parts.push(`${res.alreadyIngestedCount} already in log`);
       }
       if (res.skippedCount > 0) {
         parts.push(`${res.skippedCount} skipped`);
@@ -1070,7 +1060,10 @@ export function DashboardPage({
       if (res.failedCount > 0) {
         parts.push(`${res.failedCount} failed`);
       }
-      const modeNote = res.writeEnabled ? "" : " (dry-run mode — Strava wasn't modified)";
+      const hint =
+        res.ingestedCount > 0
+          ? " Use Preview spruce or Spruce now on any activity when you want to spruce it."
+          : "";
       setFeedNotice({
         tone:
           res.failedCount > 0 && res.ingestedCount === 0
@@ -1078,7 +1071,7 @@ export function DashboardPage({
             : res.ingestedCount === 0
               ? "info"
               : "success",
-        message: `${parts.join(", ")}.${modeNote}`,
+        message: `${parts.join(", ")}.${hint}`,
       });
     } catch (err) {
       if (err instanceof Error && err.message === "UNAUTHORIZED") {
@@ -2616,6 +2609,7 @@ export function DashboardPage({
               const titleChanged = item.originalTitle !== item.sprucedTitle;
               const cleanDescription = stripWatermark(item.sprucedDescription);
               const isSimulated = item.status.startsWith("simulated");
+              const isImported = item.status === "imported";
 
               return (
                 <motion.li
@@ -2694,7 +2688,9 @@ export function DashboardPage({
                           {item.sprucedTitle}
                         </h3>
                         <p className="mt-0.5 text-xs font-medium text-slate-400">
-                          Title kept from Strava
+                          {isImported
+                            ? "Imported from Strava — not spruced yet"
+                            : "Title kept from Strava"}
                         </p>
                       </div>
                     )}
@@ -2728,7 +2724,7 @@ export function DashboardPage({
                           <div className="flex flex-wrap items-center gap-2.5">
                             <button
                               type="button"
-                              aria-label={`Preview rerun for ${item.sprucedTitle}`}
+                              aria-label={`${isImported ? "Preview spruce" : "Preview rerun"} for ${item.sprucedTitle}`}
                               onClick={() => handlePreviewRerun(item.stravaActivityId!)}
                               disabled={
                                 Boolean(previewingActivityIds[item.stravaActivityId]) ||
@@ -2746,14 +2742,16 @@ export function DashboardPage({
                               />
                               {previewingActivityIds[item.stravaActivityId]
                                 ? "Previewing..."
-                                : "Preview rerun"}
+                                : isImported
+                                  ? "Preview spruce"
+                                  : "Preview rerun"}
                             </button>
                             {confirmRerunId === item.stravaActivityId &&
                             stravaInfo?.writeEnabled ? (
                               <span className="inline-flex flex-wrap items-center gap-1.5">
                                 <button
                                   type="button"
-                                  aria-label={`Confirm overwrite on Strava for ${item.sprucedTitle}`}
+                                  aria-label={`Confirm ${isImported ? "spruce" : "overwrite"} on Strava for ${item.sprucedTitle}`}
                                   onClick={() =>
                                     handleRerunWittyness(item.stravaActivityId!)
                                   }
@@ -2772,12 +2770,16 @@ export function DashboardPage({
                                     aria-hidden="true"
                                   />
                                   {rerunningActivityIds[item.stravaActivityId]
-                                    ? "Rerunning..."
-                                    : "Confirm overwrite?"}
+                                    ? isImported
+                                      ? "Sprucing..."
+                                      : "Rerunning..."
+                                    : isImported
+                                      ? "Confirm spruce?"
+                                      : "Confirm overwrite?"}
                                 </button>
                                 <button
                                   type="button"
-                                  aria-label={`Cancel rerun for ${item.sprucedTitle}`}
+                                  aria-label={`Cancel ${isImported ? "spruce" : "rerun"} for ${item.sprucedTitle}`}
                                   onClick={() => setConfirmRerunId(null)}
                                   className="inline-flex h-8 cursor-pointer items-center rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-[#475569] transition-colors duration-150 hover:border-slate-300 hover:text-[#0F172A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB]"
                                 >
@@ -2787,7 +2789,7 @@ export function DashboardPage({
                             ) : (
                               <button
                                 type="button"
-                                aria-label={`Rerun wittyness for ${item.sprucedTitle}`}
+                                aria-label={`${isImported ? "Spruce now" : "Rerun wittyness"} for ${item.sprucedTitle}`}
                                 onClick={() => {
                                   if (stravaInfo?.writeEnabled) {
                                     setConfirmRerunId(item.stravaActivityId!);
@@ -2810,8 +2812,12 @@ export function DashboardPage({
                                   aria-hidden="true"
                                 />
                                 {rerunningActivityIds[item.stravaActivityId]
-                                  ? "Rerunning..."
-                                  : "Rerun wittyness"}
+                                  ? isImported
+                                    ? "Sprucing..."
+                                    : "Rerunning..."
+                                  : isImported
+                                    ? "Spruce now"
+                                    : "Rerun wittyness"}
                               </button>
                             )}
                             <a

@@ -2087,7 +2087,7 @@ describe("WittyMiles API", () => {
         error: "STRAVA_TOKEN_REFRESH_FAILED",
       });
 
-      // 3. /activities/sync breaks immediately on Strava 429
+      // 3. /activities/sync imports recent activities without sprucing or writing to Strava
       selectQueue = [
         [{ sessionVersion: 1 }],
         [activeConnection],
@@ -2095,13 +2095,22 @@ describe("WittyMiles API", () => {
         [], // spruceProfiles
         [], // existingRows
       ];
-      globalThis.fetch = (async (input: string | URL | Request) => {
+      insertReturningQueue = [
+        [{ id: "imp-1", stravaActivityId: 1001, status: "imported", originalTitle: "Morning Ride", sprucedTitle: "Morning Ride", modulesApplied: [], watermarkApplied: false, stravaUpdatedAt: null }],
+        [{ id: "imp-2", stravaActivityId: 1002, status: "imported", originalTitle: "Lunch Run", sprucedTitle: "Lunch Run", modulesApplied: [], watermarkApplied: false, stravaUpdatedAt: null }],
+      ];
+      const syncPutCalls: string[] = [];
+      globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
         const url = String(input);
+        if (init?.method === "PUT") {
+          syncPutCalls.push(url);
+          return new Response("should not write", { status: 500 });
+        }
         if (url.includes("/athlete/activities")) {
           return new Response(
             JSON.stringify([
-              { id: 1001, start_date: "2026-12-20T08:00:00Z" },
-              { id: 1002, start_date: "2026-12-21T08:00:00Z" },
+              { id: 1001, name: "Morning Ride", sport_type: "Ride", distance: 12000, moving_time: 1800, elapsed_time: 1900, total_elevation_gain: 120, max_speed: 12, start_date: "2026-12-20T08:00:00Z" },
+              { id: 1002, name: "Lunch Run", sport_type: "Run", distance: 5000, moving_time: 1500, elapsed_time: 1520, total_elevation_gain: 40, max_speed: 4.5, start_date: "2026-12-21T08:00:00Z" },
             ]),
             { status: 200 },
           );
@@ -2109,28 +2118,29 @@ describe("WittyMiles API", () => {
         const match = /\/activities\/(\d+)/.exec(url);
         if (match) {
           stravaGetActivityCalls.push(Number(match[1]));
-          return new Response("Too Many Requests", { status: 429 });
+          return new Response("should not fetch detail", { status: 500 });
         }
         return new Response("not found", { status: 404 });
       }) as typeof fetch;
 
-      const syncRateLimitRes = await mockedApp.request("/api/strava/activities/sync", {
+      const syncImportRes = await mockedApp.request("/api/strava/activities/sync", {
         method: "POST",
         headers: authHeaders,
         body: JSON.stringify({ limit: 5 }),
       });
-      expect(syncRateLimitRes.status).toBe(200);
-      const syncRateLimitBody = (await syncRateLimitRes.json()) as {
+      expect(syncImportRes.status).toBe(200);
+      const syncImportBody = (await syncImportRes.json()) as {
+        ok: boolean;
+        ingestedCount: number;
         failedCount: number;
-        rateLimited: boolean;
-        authExpired: boolean;
-        abortedReason?: string;
+        activities: Array<{ status: string; stravaUpdatedAt: null }>;
       };
-      expect(syncRateLimitBody.failedCount).toBe(1);
-      expect(syncRateLimitBody.rateLimited).toBe(true);
-      expect(syncRateLimitBody.authExpired).toBe(false);
-      expect(syncRateLimitBody.abortedReason).toBe("rate_limited");
-      expect(stravaGetActivityCalls).toEqual([1001]);
+      expect(syncImportBody.ok).toBe(true);
+      expect(syncImportBody.ingestedCount).toBe(2);
+      expect(syncImportBody.failedCount).toBe(0);
+      expect(syncImportBody.activities.every((a) => a.status === "imported")).toBe(true);
+      expect(stravaGetActivityCalls).toEqual([]);
+      expect(syncPutCalls).toEqual([]);
 
       // 4. /activities/:id/rerun restores originalDescription & passes true UTC start_date to weather
       const oldSprucedDesc = `User note${MANAGED_DIVIDER}Previous generated stats`;
