@@ -1829,22 +1829,15 @@ export function CobaltKineticPrototype({
                 {link.label}
               </button>
             ))}
-            <button
-              type="button"
-              onClick={onNavigateDashboard}
-              className="cursor-pointer rounded-full px-3.5 py-2 text-sm font-medium text-[#475569] transition-colors duration-200 hover:bg-[#EFF6FF] hover:text-[#2563EB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
-            >
-              {isAuthenticated ? "Dashboard" : "Sign in"}
-            </button>
           </nav>
 
           <div className="hidden items-center gap-2 md:flex">
             <button
               type="button"
-              onClick={() => scrollTo("studio")}
+              onClick={onNavigateDashboard}
               className="inline-flex h-10 cursor-pointer items-center justify-center rounded-full bg-[#2563EB] px-5 text-sm font-semibold text-white shadow-[0_6px_20px_-6px_rgba(37,99,235,0.6)] transition-[background-color,transform] duration-200 hover:bg-[#1D4ED8] active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] focus-visible:ring-offset-2"
             >
-              Build your stack
+              {isAuthenticated ? "Dashboard" : "Sign in"}
             </button>
           </div>
 
@@ -1893,16 +1886,9 @@ export function CobaltKineticPrototype({
                     setMobileMenuOpen(false);
                     onNavigateDashboard();
                   }}
-                  className="cursor-pointer rounded-xl px-4 py-3 text-left text-sm font-semibold text-[#0F172A] transition-colors duration-150 hover:bg-[#EFF6FF] hover:text-[#2563EB]"
-                >
-                  {isAuthenticated ? "Dashboard" : "Sign in"}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => scrollTo("studio")}
                   className="mt-2 inline-flex h-11 cursor-pointer items-center justify-center rounded-full bg-[#2563EB] px-5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-[#1D4ED8]"
                 >
-                  Build your stack
+                  {isAuthenticated ? "Dashboard" : "Sign in"}
                 </button>
               </nav>
             </motion.div>
