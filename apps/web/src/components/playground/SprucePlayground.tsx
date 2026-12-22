@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState } from "react";
-import { Check, ChevronDown, Copy, RotateCcw, Send, Shuffle } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, ChevronDown, Copy, RotateCcw, Send, Shuffle } from "lucide-react";
 import {
   DEFAULT_FREE_PROFILE,
   DEFAULT_GOALS,
@@ -9,6 +9,7 @@ import {
   TONE_PRESETS,
   spruceActivity,
   type ActivityInput,
+  type DescriptionMode,
   type PlanTier,
   type SpruceGoals,
   type SpruceModuleId,
@@ -387,6 +388,28 @@ export function SprucePlayground({
     }));
   };
 
+  const handleMoveModule = (
+    moduleId: SpruceModuleId,
+    direction: "up" | "down",
+  ) => {
+    setProfile((current) => {
+      const index = current.modules.findIndex((mod) => mod.id === moduleId);
+      if (index === -1) return current;
+      const targetIndex = direction === "up" ? index - 1 : index + 1;
+      if (targetIndex < 0 || targetIndex >= current.modules.length) return current;
+      const nextModules = [...current.modules];
+      const moved = nextModules[index];
+      const swapped = nextModules[targetIndex];
+      if (!moved || !swapped) return current;
+      nextModules[index] = swapped;
+      nextModules[targetIndex] = moved;
+      return {
+        ...current,
+        modules: nextModules,
+      };
+    });
+  };
+
   const localResult = useMemo(
     () =>
       spruceActivity({
@@ -657,6 +680,72 @@ export function SprucePlayground({
               />
             </div>
 
+            {/* Description mode (Append vs Replace all) */}
+            <div
+              className={cn(
+                "flex flex-col gap-3 rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between",
+                styles.panel,
+              )}
+            >
+              <div className="space-y-0.5">
+                <p className={cn("text-xs font-semibold", styles.sectionLabel)}>
+                  Description mode
+                </p>
+                <p className={cn("text-xs", styles.mutedText)}>
+                  {(profile.descriptionMode ?? "append") === "replace"
+                    ? "Replaces the entire Strava description with your spruces."
+                    : "Keeps your existing text above a divider and adds spruces below."}
+                </p>
+              </div>
+              <div
+                role="group"
+                aria-label="Choose description update mode"
+                className={cn(
+                  "inline-flex shrink-0 flex-nowrap items-center gap-1 rounded-full p-1",
+                  isDark ? "border border-white/10 bg-[#111621]" : "bg-slate-100",
+                )}
+              >
+                {(
+                  [
+                    { id: "append", label: "Append" },
+                    { id: "replace", label: "Replace all" },
+                  ] as const
+                ).map((option) => {
+                  const activeMode: DescriptionMode =
+                    profile.descriptionMode ?? "append";
+                  const isSelected = activeMode === option.id;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() =>
+                        setProfile((current) => ({
+                          ...current,
+                          descriptionMode: option.id,
+                        }))
+                      }
+                      className={cn(
+                        "cursor-pointer whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold transition-[background-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1",
+                        isDark
+                          ? "focus-visible:ring-blue-400 focus-visible:ring-offset-[#070A0F]"
+                          : "focus-visible:ring-[#0F172A] focus-visible:ring-offset-slate-100",
+                        isSelected
+                          ? isDark
+                            ? "bg-blue-500/20 text-blue-200 shadow-sm ring-1 ring-blue-400/40"
+                            : "bg-white text-[#0F172A] shadow-sm ring-1 ring-blue-600/20"
+                          : isDark
+                            ? "text-[#94A3B8] hover:text-white"
+                            : "text-slate-600 hover:text-[#0F172A]",
+                      )}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* Clean 2-column grid of spruce module cards */}
             <div>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5">
@@ -728,19 +817,21 @@ export function SprucePlayground({
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {SPRUCE_CATALOG.map((mod) => {
-                  const config = profile.modules.find(
-                    (item) => item.id === mod.id,
-                  );
+              <div className="grid grid-cols-1 gap-2.5">
+                {profile.modules.map((config, index) => {
+                  const mod = SPRUCE_CATALOG.find((item) => item.id === config.id);
+                  if (!mod) return null;
                   const isLocked = plan === "free" && mod.tier === "pro";
-                  const isChecked = (config?.enabled ?? false) && !isLocked;
+                  const isChecked = config.enabled && !isLocked;
+                  const displayLabel = MODULE_DISPLAY_LABELS[mod.id] ?? mod.name;
+                  const isFirst = index === 0;
+                  const isLast = index === profile.modules.length - 1;
 
                   return (
                     <div
                       key={mod.id}
                       className={cn(
-                        "rounded-2xl border p-4 transition-colors",
+                        "flex items-center gap-2.5 rounded-2xl border px-3.5 py-3 transition-colors",
                         isLocked
                           ? styles.cardLocked
                           : isChecked
@@ -748,20 +839,64 @@ export function SprucePlayground({
                             : styles.cardIdle,
                       )}
                     >
-                      <AccessibleSwitch
-                        id={`module-${mod.id}`}
-                        label={MODULE_DISPLAY_LABELS[mod.id] ?? mod.name}
-                        description={mod.tagline}
-                        compact
-                        accent="cobalt"
-                        dark={isDark}
-                        checked={isChecked}
-                        disabled={isLocked}
-                        lockedLabel={isLocked ? "Pro" : undefined}
-                        onChange={(checked) =>
-                          handleModuleToggle(mod.id, checked)
-                        }
-                      />
+                      <div className="flex shrink-0 items-center gap-1">
+                        <span
+                          className={cn(
+                            "w-5 text-center text-xs font-semibold tabular-nums",
+                            styles.mutedText,
+                          )}
+                          aria-hidden="true"
+                        >
+                          {index + 1}
+                        </span>
+                        <div className="flex flex-col gap-0.5">
+                          <button
+                            type="button"
+                            onClick={() => handleMoveModule(mod.id, "up")}
+                            disabled={isFirst}
+                            aria-label={`Move ${displayLabel} up`}
+                            className={cn(
+                              "inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded border transition-colors disabled:cursor-not-allowed disabled:opacity-30",
+                              isDark
+                                ? "border-white/15 bg-white/[0.04] text-slate-300 hover:bg-white/10"
+                                : "border-slate-200 bg-white text-slate-500 hover:border-blue-300 hover:text-[#2563EB]",
+                            )}
+                          >
+                            <ArrowUp className="h-3 w-3" aria-hidden="true" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleMoveModule(mod.id, "down")}
+                            disabled={isLast}
+                            aria-label={`Move ${displayLabel} down`}
+                            className={cn(
+                              "inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded border transition-colors disabled:cursor-not-allowed disabled:opacity-30",
+                              isDark
+                                ? "border-white/15 bg-white/[0.04] text-slate-300 hover:bg-white/10"
+                                : "border-slate-200 bg-white text-slate-500 hover:border-blue-300 hover:text-[#2563EB]",
+                            )}
+                          >
+                            <ArrowDown className="h-3 w-3" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <AccessibleSwitch
+                          id={`module-${mod.id}`}
+                          label={displayLabel}
+                          description={mod.tagline}
+                          compact
+                          accent="cobalt"
+                          dark={isDark}
+                          checked={isChecked}
+                          disabled={isLocked}
+                          lockedLabel={isLocked ? "Pro" : undefined}
+                          onChange={(checked) =>
+                            handleModuleToggle(mod.id, checked)
+                          }
+                        />
+                      </div>
                     </div>
                   );
                 })}

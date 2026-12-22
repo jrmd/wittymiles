@@ -45,6 +45,7 @@ import {
   isDefaultStravaTitle,
   spruceActivity,
   type ActivityInput,
+  type DescriptionMode,
   type PlanTier,
   type SpruceGoals,
   type SpruceModuleId,
@@ -144,6 +145,7 @@ function normalizeOrderedModules(
 function hydrateProfileState(raw: SpruceProfile): SpruceProfile {
   return {
     ...raw,
+    descriptionMode: raw.descriptionMode === "replace" ? "replace" : "append",
     showWatermark: raw.showWatermark ?? true,
     protectCustomTitles: raw.protectCustomTitles ?? true,
     modules: normalizeOrderedModules(raw.modules),
@@ -321,6 +323,7 @@ function formatGoalDrafts(
 function serializeProfileSnapshot(profile: SpruceProfile): string {
   const normalized: SpruceProfile = {
     ...profile,
+    descriptionMode: profile.descriptionMode === "replace" ? "replace" : "append",
     protectCustomTitles: profile.protectCustomTitles ?? true,
     showWatermark: profile.showWatermark ?? true,
     modules: normalizeOrderedModules(profile.modules),
@@ -1500,7 +1503,7 @@ export function DashboardPage({
             />
           </div>
 
-          <div className="flex flex-wrap items-start gap-x-6 gap-y-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <p className="mb-2 text-sm font-semibold text-[#0F172A]">Units</p>
               <AccessibleTabs
@@ -1519,6 +1522,44 @@ export function DashboardPage({
                   { id: "metric", label: "Metric" },
                 ]}
               />
+            </div>
+
+            <div>
+              <p className="mb-2 text-sm font-semibold text-[#0F172A]">
+                Speed mode
+              </p>
+              <div
+                role="group"
+                aria-label="Speed style mode"
+                className="inline-flex max-w-full items-center rounded-full border border-slate-200 bg-slate-100 p-1 text-xs font-semibold"
+              >
+                <button
+                  type="button"
+                  aria-pressed={speedMode === "roast"}
+                  onClick={() => handleSpeedModeChange("roast")}
+                  className={cn(
+                    "cursor-pointer whitespace-nowrap rounded-full px-3.5 py-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB]",
+                    speedMode === "roast"
+                      ? "bg-[#2563EB] text-white shadow-xs"
+                      : "text-slate-600 hover:text-[#0F172A]",
+                  )}
+                >
+                  Speed roast
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={speedMode === "animal"}
+                  onClick={() => handleSpeedModeChange("animal")}
+                  className={cn(
+                    "cursor-pointer whitespace-nowrap rounded-full px-3.5 py-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB]",
+                    speedMode === "animal"
+                      ? "bg-[#2563EB] text-white shadow-xs"
+                      : "text-slate-600 hover:text-[#0F172A]",
+                  )}
+                >
+                  Animal comparison
+                </button>
+              </div>
             </div>
 
             <div>
@@ -1576,40 +1617,50 @@ export function DashboardPage({
 
             <div>
               <p className="mb-2 text-sm font-semibold text-[#0F172A]">
-                Speed mode
+                Description
               </p>
               <div
                 role="group"
-                aria-label="Speed style mode"
-                className="inline-flex max-w-full items-center rounded-full border border-slate-200 bg-slate-100 p-1 text-xs font-semibold"
+                aria-label="Description update mode"
+                className="inline-flex max-w-full flex-nowrap items-center gap-1 rounded-full bg-slate-100 p-1"
               >
-                <button
-                  type="button"
-                  aria-pressed={speedMode === "roast"}
-                  onClick={() => handleSpeedModeChange("roast")}
-                  className={cn(
-                    "cursor-pointer whitespace-nowrap rounded-full px-3.5 py-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB]",
-                    speedMode === "roast"
-                      ? "bg-[#2563EB] text-white shadow-xs"
-                      : "text-slate-600 hover:text-[#0F172A]",
-                  )}
-                >
-                  Speed roast
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={speedMode === "animal"}
-                  onClick={() => handleSpeedModeChange("animal")}
-                  className={cn(
-                    "cursor-pointer whitespace-nowrap rounded-full px-3.5 py-2 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2563EB]",
-                    speedMode === "animal"
-                      ? "bg-[#2563EB] text-white shadow-xs"
-                      : "text-slate-600 hover:text-[#0F172A]",
-                  )}
-                >
-                  Animal comparison
-                </button>
+                {(
+                  [
+                    { id: "append", label: "Append" },
+                    { id: "replace", label: "Replace all" },
+                  ] as const
+                ).map((option) => {
+                  const effectiveMode: DescriptionMode =
+                    profile.descriptionMode === "replace" ? "replace" : "append";
+                  const isSelected = effectiveMode === option.id;
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      aria-pressed={isSelected}
+                      onClick={() =>
+                        updateProfile((current) => ({
+                          ...current,
+                          descriptionMode: option.id,
+                        }))
+                      }
+                      className={cn(
+                        "cursor-pointer whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition-[background-color,color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F172A] focus-visible:ring-offset-1 focus-visible:ring-offset-slate-100",
+                        isSelected
+                          ? "bg-white text-[#0F172A] shadow-sm ring-1 ring-blue-600/20"
+                          : "text-slate-600 hover:text-[#0F172A]",
+                      )}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
               </div>
+              <p className="mt-1.5 text-xs text-[#475569]">
+                {(profile.descriptionMode ?? "append") === "replace"
+                  ? "Overwrites everything in your Strava description with your spruces."
+                  : "Keeps your own notes above the divider and adds spruces below."}
+              </p>
             </div>
           </div>
 
@@ -1738,11 +1789,9 @@ export function DashboardPage({
               <p className="text-sm font-semibold text-[#0F172A]">
                 Spruce modules
               </p>
-              {isFullWidth && (
-                <p className="mt-0.5 text-xs text-[#475569]">
-                  Sections appear in this order on your Strava description.
-                </p>
-              )}
+              <p className="mt-0.5 text-xs text-[#475569]">
+                Use the arrows to reorder. Sections appear in this exact order on Strava.
+              </p>
             </div>
             {plan === "free" ? (
               <span className="inline-flex items-center gap-1 rounded-full border border-[#BFDBFE] bg-[#EFF6FF] px-2.5 py-0.5 text-xs font-semibold text-[#1D4ED8]">
@@ -1756,12 +1805,7 @@ export function DashboardPage({
             )}
           </div>
 
-          <div
-            className={cn(
-              "grid gap-2.5",
-              isFullWidth ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2",
-            )}
-          >
+          <div className="grid grid-cols-1 gap-2">
             {orderedModules.map((config, index) => {
               const mod = CATALOG_BY_ID.get(config.id);
               if (!mod) return null;
@@ -1783,36 +1827,34 @@ export function DashboardPage({
                         : "border-slate-200/80 bg-white hover:border-slate-300",
                   )}
                 >
-                  {isFullWidth && (
-                    <div className="flex shrink-0 items-center gap-1">
-                      <span
-                        className="w-5 text-center text-xs font-semibold text-slate-400 tabular-nums"
-                        aria-hidden="true"
+                  <div className="flex shrink-0 items-center gap-1">
+                    <span
+                      className="w-5 text-center text-xs font-semibold text-slate-400 tabular-nums"
+                      aria-hidden="true"
+                    >
+                      {index + 1}
+                    </span>
+                    <div className="flex flex-col gap-0.5">
+                      <button
+                        type="button"
+                        onClick={() => handleMoveModule(mod.id, "up")}
+                        disabled={isFirst}
+                        aria-label={`Move ${displayLabel} up`}
+                        className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded border border-slate-200/80 bg-white text-slate-500 transition-colors hover:border-[#BFDBFE] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#2563EB] disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-slate-200/80 disabled:hover:bg-white disabled:hover:text-slate-500"
                       >
-                        {index + 1}
-                      </span>
-                      <div className="flex flex-col gap-0.5">
-                        <button
-                          type="button"
-                          onClick={() => handleMoveModule(mod.id, "up")}
-                          disabled={isFirst}
-                          aria-label={`Move ${displayLabel} up`}
-                          className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-slate-200/80 bg-white text-slate-500 transition-colors hover:border-[#BFDBFE] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#2563EB] disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:border-slate-200/80 disabled:hover:bg-white disabled:hover:text-slate-500"
-                        >
-                          <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleMoveModule(mod.id, "down")}
-                          disabled={isLast}
-                          aria-label={`Move ${displayLabel} down`}
-                          className="inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border border-slate-200/80 bg-white text-slate-500 transition-colors hover:border-[#BFDBFE] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#2563EB] disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:border-slate-200/80 disabled:hover:bg-white disabled:hover:text-slate-500"
-                        >
-                          <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                      </div>
+                        <ArrowUp className="h-3 w-3" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleMoveModule(mod.id, "down")}
+                        disabled={isLast}
+                        aria-label={`Move ${displayLabel} down`}
+                        className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded border border-slate-200/80 bg-white text-slate-500 transition-colors hover:border-[#BFDBFE] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#2563EB] disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:border-slate-200/80 disabled:hover:bg-white disabled:hover:text-slate-500"
+                      >
+                        <ArrowDown className="h-3 w-3" aria-hidden="true" />
+                      </button>
                     </div>
-                  )}
+                  </div>
 
                   <div className="min-w-0 flex-1">
                     <AccessibleSwitch
@@ -1847,14 +1889,9 @@ export function DashboardPage({
             </span>
           </div>
 
-          <div
-            className={cn(
-              "grid grid-cols-1 gap-4",
-              isFullWidth ? "sm:grid-cols-2" : "sm:grid-cols-2",
-            )}
-          >
+          <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2">
             <div>
-              <div className="mb-2 flex items-center justify-between gap-2">
+              <div className="mb-2 flex h-6 items-center justify-between gap-2">
                 <label
                   htmlFor={`${dailyGoalTargetId}-${isFullWidth ? "full" : "overview"}`}
                   className="text-xs font-semibold text-[#0F172A]"
@@ -1909,7 +1946,7 @@ export function DashboardPage({
                       });
                     }}
                     onBlur={() => normalizeGoalDraft("dailyDistance")}
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 pr-10 text-sm font-medium text-[#0F172A] tabular-nums transition-[border-color,box-shadow] duration-150 focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
+                    className="wm-no-spinner h-10 w-full rounded-xl border border-slate-200 bg-white px-3 pr-10 text-sm font-medium text-[#0F172A] tabular-nums transition-[border-color,box-shadow] duration-150 focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
                   />
                   <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#475569]">
                     {profile.unitSystem === "imperial" ? "mi" : "km"}
@@ -1934,7 +1971,7 @@ export function DashboardPage({
                       });
                     }}
                     onBlur={() => normalizeGoalDraft("dailyMinutes")}
-                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 pr-12 text-sm font-medium text-[#0F172A] tabular-nums transition-[border-color,box-shadow] duration-150 focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
+                    className="wm-no-spinner h-10 w-full rounded-xl border border-slate-200 bg-white px-3 pr-12 text-sm font-medium text-[#0F172A] tabular-nums transition-[border-color,box-shadow] duration-150 focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
                   />
                   <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#475569]">
                     min
@@ -1944,12 +1981,14 @@ export function DashboardPage({
             </div>
 
             <div>
-              <label
-                htmlFor={`${yearlyGoalTargetId}-${isFullWidth ? "full" : "overview"}`}
-                className="mb-2 block text-xs font-semibold text-[#0F172A]"
-              >
-                Yearly total goal
-              </label>
+              <div className="mb-2 flex h-6 items-center">
+                <label
+                  htmlFor={`${yearlyGoalTargetId}-${isFullWidth ? "full" : "overview"}`}
+                  className="text-xs font-semibold text-[#0F172A]"
+                >
+                  Yearly total goal
+                </label>
+              </div>
               <div className="relative">
                 <input
                   id={`${yearlyGoalTargetId}-${isFullWidth ? "full" : "overview"}`}
@@ -1969,7 +2008,7 @@ export function DashboardPage({
                     });
                   }}
                   onBlur={() => normalizeGoalDraft("yearlyDistance")}
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 pr-10 text-sm font-medium text-[#0F172A] tabular-nums transition-[border-color,box-shadow] duration-150 focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
+                  className="wm-no-spinner h-10 w-full rounded-xl border border-slate-200 bg-white px-3 pr-10 text-sm font-medium text-[#0F172A] tabular-nums transition-[border-color,box-shadow] duration-150 focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
                 />
                 <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#475569]">
                   {profile.unitSystem === "imperial" ? "mi" : "km"}
@@ -2011,10 +2050,10 @@ export function DashboardPage({
                   transition={{ duration: reduce ? 0 : 0.2, ease: EASE }}
                   className="overflow-hidden"
                 >
-                  <div className="mt-3 space-y-5">
+                  <div className="mt-3 space-y-3">
                     {/* Monthly targets */}
-                    <div>
-                      <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[#475569]">
+                    <div className="rounded-xl border border-slate-200/80 bg-white p-3.5">
+                      <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-wide text-[#475569]">
                         Monthly targets (optional)
                       </p>
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -2049,7 +2088,7 @@ export function DashboardPage({
                                 });
                               }}
                               onBlur={() => normalizeGoalDraft("monthlyDistance")}
-                              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 pr-10 text-sm font-medium text-[#0F172A] placeholder:text-slate-400 tabular-nums transition-[border-color,box-shadow] duration-150 focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
+                              className="wm-no-spinner h-10 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 pr-10 text-sm font-medium text-[#0F172A] placeholder:text-slate-400 tabular-nums transition-[border-color,box-shadow,background-color] duration-150 focus:border-[#2563EB] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
                             />
                             <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#475569]">
                               {profile.unitSystem === "imperial" ? "mi" : "km"}
@@ -2086,7 +2125,7 @@ export function DashboardPage({
                                 });
                               }}
                               onBlur={() => normalizeGoalDraft("monthlyMinutes")}
-                              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 pr-12 text-sm font-medium text-[#0F172A] placeholder:text-slate-400 tabular-nums transition-[border-color,box-shadow] duration-150 focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
+                              className="wm-no-spinner h-10 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 pr-12 text-sm font-medium text-[#0F172A] placeholder:text-slate-400 tabular-nums transition-[border-color,box-shadow,background-color] duration-150 focus:border-[#2563EB] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
                             />
                             <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#475569]">
                               min
@@ -2125,7 +2164,7 @@ export function DashboardPage({
                                 updateGoals({ monthlyElevationTargetMeters: meters });
                               }}
                               onBlur={() => normalizeGoalDraft("monthlyElevation")}
-                              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 pr-9 text-sm font-medium text-[#0F172A] placeholder:text-slate-400 tabular-nums transition-[border-color,box-shadow] duration-150 focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
+                              className="wm-no-spinner h-10 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 pr-9 text-sm font-medium text-[#0F172A] placeholder:text-slate-400 tabular-nums transition-[border-color,box-shadow,background-color] duration-150 focus:border-[#2563EB] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
                             />
                             <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#475569]">
                               {profile.unitSystem === "imperial" ? "ft" : "m"}
@@ -2136,8 +2175,8 @@ export function DashboardPage({
                     </div>
 
                     {/* Yearly time & elevation targets */}
-                    <div>
-                      <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-[#475569]">
+                    <div className="rounded-xl border border-slate-200/80 bg-white p-3.5">
+                      <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-wide text-[#475569]">
                         Yearly time &amp; elevation (optional)
                       </p>
                       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -2170,7 +2209,7 @@ export function DashboardPage({
                                 });
                               }}
                               onBlur={() => normalizeGoalDraft("yearlyTime")}
-                              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 pr-11 text-sm font-medium text-[#0F172A] placeholder:text-slate-400 tabular-nums transition-[border-color,box-shadow] duration-150 focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
+                              className="wm-no-spinner h-10 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 pr-11 text-sm font-medium text-[#0F172A] placeholder:text-slate-400 tabular-nums transition-[border-color,box-shadow,background-color] duration-150 focus:border-[#2563EB] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
                             />
                             <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#475569]">
                               hrs
@@ -2209,7 +2248,7 @@ export function DashboardPage({
                                 updateGoals({ yearlyElevationTargetMeters: meters });
                               }}
                               onBlur={() => normalizeGoalDraft("yearlyElevation")}
-                              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 pr-9 text-sm font-medium text-[#0F172A] placeholder:text-slate-400 tabular-nums transition-[border-color,box-shadow] duration-150 focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
+                              className="wm-no-spinner h-10 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 pr-9 text-sm font-medium text-[#0F172A] placeholder:text-slate-400 tabular-nums transition-[border-color,box-shadow,background-color] duration-150 focus:border-[#2563EB] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
                             />
                             <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#475569]">
                               {profile.unitSystem === "imperial" ? "ft" : "m"}
@@ -2220,8 +2259,8 @@ export function DashboardPage({
                     </div>
 
                     {/* Race / event countdown */}
-                    <div>
-                      <div className="mb-2 flex items-center justify-between gap-2">
+                    <div className="rounded-xl border border-slate-200/80 bg-white p-3.5">
+                      <div className="mb-2.5 flex items-center justify-between gap-2">
                         <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#475569]">
                           <Calendar className="h-3.5 w-3.5 text-[#2563EB]" aria-hidden="true" />
                           Race / event countdown (optional)
@@ -2268,7 +2307,7 @@ export function DashboardPage({
                                 raceName: value.length > 0 ? value : undefined,
                               });
                             }}
-                            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-[#0F172A] placeholder:text-slate-400 transition-[border-color,box-shadow] duration-150 focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
+                            className="h-10 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-sm font-medium text-[#0F172A] placeholder:text-slate-400 transition-[border-color,box-shadow,background-color] duration-150 focus:border-[#2563EB] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
                           />
                         </div>
 
@@ -2289,7 +2328,7 @@ export function DashboardPage({
                                 raceDateIso: value ? value : undefined,
                               });
                             }}
-                            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-[#0F172A] tabular-nums transition-[border-color,box-shadow] duration-150 focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
+                            className="h-10 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-sm font-medium text-[#0F172A] tabular-nums transition-[border-color,box-shadow,background-color] duration-150 focus:border-[#2563EB] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
                           />
                         </div>
 
@@ -2327,7 +2366,7 @@ export function DashboardPage({
                                 });
                               }}
                               onBlur={() => normalizeGoalDraft("raceTargetDistance")}
-                              className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 pr-10 text-sm font-medium text-[#0F172A] placeholder:text-slate-400 tabular-nums transition-[border-color,box-shadow] duration-150 focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
+                              className="wm-no-spinner h-10 w-full rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 pr-10 text-sm font-medium text-[#0F172A] placeholder:text-slate-400 tabular-nums transition-[border-color,box-shadow,background-color] duration-150 focus:border-[#2563EB] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
                             />
                             <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#475569]">
                               {profile.unitSystem === "imperial" ? "mi" : "km"}
@@ -2338,47 +2377,52 @@ export function DashboardPage({
                     </div>
 
                     {/* Streak rest days & Beat last year */}
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div>
-                        <label
-                          htmlFor={`${restDaysId}-${isFullWidth ? "full" : "overview"}`}
-                          className="mb-1.5 block text-xs font-semibold text-[#0F172A]"
-                        >
-                          Streak rest days per week
-                        </label>
-                        <select
-                          id={`${restDaysId}-${isFullWidth ? "full" : "overview"}`}
-                          value={activeGoals.streakRestDaysPerWeek ?? 0}
-                          onChange={(event) =>
-                            updateGoals({
-                              streakRestDaysPerWeek: Number(event.target.value),
-                            })
-                          }
-                          className="h-10 w-full cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-[#0F172A] tabular-nums transition-[border-color,box-shadow] duration-150 focus:border-[#2563EB] focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
-                        >
-                          {[0, 1, 2, 3, 4, 5, 6].map((days) => (
-                            <option key={days} value={days}>
-                              {days === 0
-                                ? "0 rest days (strict daily)"
-                                : `${days} rest day${days === 1 ? "" : "s"} / week`}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div className="flex items-center rounded-xl border border-slate-200/80 bg-white px-3.5 py-2">
-                        <div className="w-full">
-                          <AccessibleSwitch
-                            id={`dash-beat-last-year-${isFullWidth ? "full" : "overview"}`}
-                            label="Beat last year comparison"
-                            description="Compare YTD distance to last year when available."
-                            compact
-                            accent="cobalt"
-                            checked={activeGoals.beatLastYearEnabled ?? true}
-                            onChange={(checked) =>
-                              updateGoals({ beatLastYearEnabled: checked })
+                    <div className="rounded-xl border border-slate-200/80 bg-white p-3.5">
+                      <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-wide text-[#475569]">
+                        Streak &amp; comparison
+                      </p>
+                      <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-2">
+                        <div>
+                          <label
+                            htmlFor={`${restDaysId}-${isFullWidth ? "full" : "overview"}`}
+                            className="mb-1.5 block text-xs font-semibold text-[#0F172A]"
+                          >
+                            Streak rest days per week
+                          </label>
+                          <select
+                            id={`${restDaysId}-${isFullWidth ? "full" : "overview"}`}
+                            value={activeGoals.streakRestDaysPerWeek ?? 0}
+                            onChange={(event) =>
+                              updateGoals({
+                                streakRestDaysPerWeek: Number(event.target.value),
+                              })
                             }
-                          />
+                            className="h-10 w-full cursor-pointer rounded-xl border border-slate-200 bg-[#F8FAFC] px-3 text-sm font-medium text-[#0F172A] tabular-nums transition-[border-color,box-shadow,background-color] duration-150 focus:border-[#2563EB] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2563EB]/20"
+                          >
+                            {[0, 1, 2, 3, 4, 5, 6].map((days) => (
+                              <option key={days} value={days}>
+                                {days === 0
+                                  ? "0 rest days (strict daily)"
+                                  : `${days} rest day${days === 1 ? "" : "s"} / week`}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+
+                        <div className="flex h-full items-center rounded-xl border border-slate-200/80 bg-[#F8FAFC] px-3.5 py-2.5">
+                          <div className="w-full">
+                            <AccessibleSwitch
+                              id={`dash-beat-last-year-${isFullWidth ? "full" : "overview"}`}
+                              label="Beat last year comparison"
+                              description="Compare YTD distance to last year when available."
+                              compact
+                              accent="cobalt"
+                              checked={activeGoals.beatLastYearEnabled ?? true}
+                              onChange={(checked) =>
+                                updateGoals({ beatLastYearEnabled: checked })
+                              }
+                            />
+                          </div>
                         </div>
                       </div>
                     </div>

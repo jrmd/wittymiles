@@ -132,8 +132,20 @@
   -webkit-overflow-scrolling: touch;
 }
 
-.wm-tablist-scroll::-webkit-scrollbar {
+  .wm-tablist-scroll::-webkit-scrollbar {
   display: none;
+}
+
+/* Keep numeric goal inputs visually clean without browser spinner arrows */
+.wm-no-spinner::-webkit-outer-spin-button,
+.wm-no-spinner::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.wm-no-spinner {
+  -moz-appearance: textfield;
+  appearance: textfield;
 }
 
 @media (prefers-reduced-motion: reduce) {
